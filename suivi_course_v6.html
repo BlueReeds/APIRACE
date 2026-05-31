@@ -1,0 +1,2103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi de Course en Direct</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<!-- SheetJS for Excel import -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* ── TOKENS ── */
+:root {
+  --primary: #FC4C02;
+  --primary-hover: #E04400;
+  --primary-dim: rgba(252,76,2,0.15);
+  --primary-border: rgba(252,76,2,0.3);
+  --bg: #121212;
+  --surface: #1E1E1E;
+  --surface2: #2A2A2A;
+  --surface3: #333333;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.05);
+  --text: #FFFFFF;
+  --text2: #A1A1AA;
+  --text3: #71717A;
+  --success: #22C55E;
+  --success-dim: rgba(34,197,94,0.15);
+  --warning: #F59E0B;
+  --warning-dim: rgba(245,158,11,0.15);
+  --error: #EF4444;
+  --error-dim: rgba(239,68,68,0.15);
+  --info: #3B82F6;
+  --info-dim: rgba(59,130,246,0.15);
+  --r-card: 16px;
+  --r-btn: 12px;
+  --r-input: 12px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; font-size: 14px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--primary); }
+strong { font-weight: 600; }
+code { font-family: monospace; font-size: 12px; background: var(--surface3); padding: 1px 5px; border-radius: 5px; color: var(--text2); }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* ── FIREBASE / LOGIN SCREENS ── */
+.config-screen, .login-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); padding: 20px;
+}
+.config-card, .login-card {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border); box-shadow: var(--shadow);
+  width: 100%; padding: 36px;
+}
+.config-card { max-width: 560px; }
+.login-card { max-width: 380px; padding: 40px 36px; }
+
+.config-title { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.config-sub { font-size: 13px; color: var(--text2); margin-bottom: 24px; line-height: 1.7; }
+.step-block { margin-bottom: 20px; }
+.step-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; background: var(--primary); color: white;
+  border-radius: 50%; font-size: 11px; font-weight: 700; margin-right: 8px; flex-shrink: 0;
+}
+.step-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; color: var(--text); }
+.step-body { font-size: 13px; color: var(--text2); margin-left: 32px; line-height: 1.7; }
+.code-block {
+  background: var(--bg); border-radius: 8px; padding: 12px 14px;
+  font-family: monospace; font-size: 12px; margin: 8px 0;
+  border: 1px solid var(--border); color: var(--text2);
+}
+.or-line { text-align: center; color: var(--text3); font-size: 12px; margin: 16px 0; }
+.config-error { color: var(--error); font-size: 13px; text-align: center; margin-top: 10px; min-height: 20px; }
+
+/* LOGIN */
+.login-logo {
+  width: 60px; height: 60px; background: var(--primary);
+  border-radius: 18px; font-size: 28px; display: flex;
+  align-items: center; justify-content: center; margin: 0 auto 20px;
+  box-shadow: 0 8px 24px var(--primary-dim);
+}
+.login-title { text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+.login-sub { text-align: center; font-size: 13px; color: var(--text3); margin-bottom: 28px; }
+.login-error { color: var(--error); font-size: 13px; text-align: center; margin-top: 10px; min-height: 20px; }
+.login-hint { font-size: 12px; color: var(--text3); text-align: center; margin-top: 14px; line-height: 1.6; }
+
+.role-btns { display: flex; gap: 8px; margin-bottom: 20px; }
+.role-btn {
+  flex: 1; padding: 10px 6px; border-radius: var(--r-btn);
+  border: 1.5px solid var(--border); background: var(--surface2);
+  font-size: 12px; font-weight: 500; cursor: pointer; text-align: center;
+  transition: all 0.15s; color: var(--text2); font-family: inherit;
+}
+.role-btn.active {
+  border-color: var(--primary); background: var(--primary-dim);
+  color: var(--primary); font-weight: 600;
+}
+.role-btn:hover:not(.active) { border-color: var(--border2); color: var(--text); background: var(--surface3); }
+
+/* ── INPUTS ── */
+.login-input, .config-input, .form-input, .pwd-input, .filter-select, .search-input {
+  background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: var(--r-input); color: var(--text);
+  font-family: inherit; font-size: 14px; transition: border-color 0.15s;
+}
+.login-input { width: 100%; padding: 12px 14px; margin-bottom: 14px; letter-spacing: 2px; text-align: center; }
+.config-input { width: 100%; padding: 10px 12px; margin-bottom: 10px; font-family: monospace; }
+.form-input { padding: 9px 12px; width: 100%; }
+.pwd-input { flex: 1; padding: 9px 12px; min-width: 120px; }
+.filter-select { padding: 7px 11px; cursor: pointer; }
+.search-input { padding: 7px 11px; flex: 1; min-width: 120px; }
+
+input::placeholder, textarea::placeholder { color: var(--text3); }
+select option { background: var(--surface2); color: var(--text); }
+.login-input:focus, .config-input:focus, .form-input:focus,
+.pwd-input:focus, .filter-select:focus, .search-input:focus {
+  outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-dim);
+}
+
+/* ── BUTTONS ── */
+.btn, .config-btn, .login-btn {
+  padding: 9px 18px; border-radius: var(--r-btn);
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  transition: all 0.15s; border: 1.5px solid var(--border);
+  background: var(--surface2); color: var(--text2);
+}
+.btn:hover { background: var(--surface3); color: var(--text); border-color: rgba(255,255,255,0.15); }
+
+.config-btn, .login-btn, .btn-primary {
+  background: var(--primary); color: white; border-color: var(--primary);
+  font-weight: 600; font-size: 14px;
+  box-shadow: 0 4px 16px rgba(252,76,2,0.3);
+}
+.config-btn { width: 100%; padding: 13px; justify-content: center; margin-top: 6px; }
+.login-btn { width: 100%; padding: 13px; justify-content: center; }
+.btn-primary { padding: 10px 24px; }
+.config-btn:hover, .login-btn:hover, .btn-primary:hover {
+  background: var(--primary-hover); box-shadow: 0 4px 20px rgba(252,76,2,0.45);
+  transform: translateY(-1px);
+}
+
+.btn-danger { color: var(--error); border-color: rgba(239,68,68,0.25); background: var(--surface2); }
+.btn-danger:hover { background: var(--error-dim); color: var(--error); border-color: rgba(239,68,68,0.4); }
+
+.btn-green { background: var(--success); color: white; border-color: var(--success); font-weight: 600; }
+.btn-green:hover { background: #16a34a; box-shadow: 0 4px 14px rgba(34,197,94,0.35); transform: translateY(-1px); }
+
+/* ── APP SHELL ── */
+.app { display: none; }
+
+.header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 12px 20px; display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  position: sticky; top: 0; z-index: 50;
+  box-shadow: 0 1px 20px rgba(0,0,0,0.4);
+}
+.header-left { display: flex; align-items: center; gap: 12px; }
+.logo {
+  width: 36px; height: 36px; background: var(--primary);
+  border-radius: 10px; display: flex; align-items: center;
+  justify-content: center; font-size: 18px;
+  box-shadow: 0 4px 12px var(--primary-dim);
+}
+.race-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.race-subtitle { font-size: 11px; color: var(--text3); margin-top: 1px; }
+.header-right { display: flex; align-items: center; gap: 10px; }
+
+.role-badge { padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; }
+.role-badge.admin { background: rgba(34,197,94,0.15); color: var(--success); border: 1px solid rgba(34,197,94,0.25); }
+.role-badge.benevole { background: rgba(59,130,246,0.15); color: var(--info); border: 1px solid rgba(59,130,246,0.25); }
+.role-badge.spectateur { background: var(--surface2); color: var(--text3); border: 1px solid var(--border); }
+
+.logout-btn {
+  background: none; border: none; font-size: 12px; color: var(--text3);
+  cursor: pointer; padding: 5px 10px; border-radius: 8px; font-family: inherit;
+  transition: all 0.15s;
+}
+.logout-btn:hover { background: var(--surface2); color: var(--text); }
+
+.live-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
+  background: rgba(252,76,2,0.12); color: var(--primary);
+  border: 1px solid var(--primary-border); border-radius: 20px; font-size: 11px; font-weight: 700;
+}
+.live-dot { width: 7px; height: 7px; background: var(--primary); border-radius: 50%; animation: pulse 1.2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+
+/* ── TABS ── */
+.tabs {
+  display: flex; background: var(--surface);
+  border-bottom: 1px solid var(--border); overflow-x: auto;
+}
+.tabs::-webkit-scrollbar { height: 0; }
+.tab {
+  padding: 13px 22px; font-size: 13px; font-weight: 500;
+  border: none; background: transparent; color: var(--text3);
+  cursor: pointer; border-bottom: 2px solid transparent;
+  white-space: nowrap; transition: all 0.15s; font-family: inherit;
+}
+.tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+.tab:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.03); }
+
+/* ── PANELS ── */
+.panel { display: none; padding: 20px; max-width: 920px; margin: 0 auto; }
+.panel.active { display: block; }
+
+/* ── STAT CARDS ── */
+.stat-row { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.stat-card {
+  flex: 1; min-width: 90px; background: var(--surface);
+  border-radius: var(--r-card); padding: 16px 14px; text-align: center;
+  border: 1px solid var(--border); position: relative; overflow: hidden;
+}
+.stat-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--primary), transparent);
+}
+.stat-val { font-size: 28px; font-weight: 800; color: var(--text); line-height: 1.1; }
+.stat-lbl { font-size: 11px; color: var(--text3); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; }
+
+/* ── FILTER BAR ── */
+.filter-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+
+/* ── TABLES ── */
+.table-wrap {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border); overflow: hidden; overflow-x: auto;
+}
+.ranking-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 500px; }
+.ranking-table th {
+  text-align: left; padding: 10px 14px; font-size: 10px; font-weight: 700;
+  color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px;
+  background: var(--surface2); border-bottom: 1px solid var(--border);
+}
+.ranking-table td { padding: 10px 14px; border-bottom: 1px solid var(--border2); color: var(--text); }
+.ranking-table tr:last-child td { border-bottom: none; }
+.ranking-table tr:hover td { background: rgba(255,255,255,0.025); cursor: pointer; }
+
+.rank-num { font-weight: 700; font-size: 13px; color: var(--text3); }
+.rank-1 .rank-num { color: #F59E0B; font-size: 16px; }
+.rank-2 .rank-num { color: #A1A1AA; font-size: 15px; }
+.rank-3 .rank-num { color: #B45309; font-size: 14px; }
+
+.bib-badge {
+  display: inline-block; background: var(--surface2);
+  border: 1px solid var(--border); padding: 3px 9px;
+  border-radius: 7px; font-family: monospace; font-size: 13px; font-weight: 700;
+  color: var(--text);
+}
+
+.cp-dots { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+.cp-dot { width: 8px; height: 8px; border-radius: 50%; }
+.cp-dot.passed { background: var(--success); }
+.cp-dot.pending { background: var(--surface3); }
+
+.prog-bar-wrap { height: 4px; background: var(--surface3); border-radius: 2px; min-width: 55px; }
+.prog-bar-fill { height: 100%; background: var(--primary); border-radius: 2px; transition: width 0.5s ease; }
+
+/* Format badges */
+.format-badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+
+/* Format tabs */
+.format-tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+.format-tab {
+  padding: 6px 16px; border-radius: 20px; border: 1.5px solid var(--border);
+  background: var(--surface2); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s; color: var(--text2); font-family: inherit;
+}
+.format-tab.active { border-color: var(--primary); background: var(--primary-dim); color: var(--primary); }
+.format-tab:hover:not(.active) { border-color: rgba(255,255,255,0.15); color: var(--text); }
+
+/* ── BÉNÉVOLE ── */
+.cp-selector { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.cp-btn {
+  padding: 8px 16px; border-radius: 20px; border: 1.5px solid var(--border);
+  background: var(--surface2); color: var(--text2); font-size: 13px;
+  cursor: pointer; transition: all 0.15s; font-family: inherit;
+}
+.cp-btn.selected { background: var(--primary); color: white; border-color: var(--primary); font-weight: 600; box-shadow: 0 4px 14px var(--primary-dim); }
+.cp-btn:hover:not(.selected) { border-color: var(--primary); color: var(--primary); }
+
+.bib-entry {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border); padding: 28px;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  margin-bottom: 20px; position: relative; overflow: hidden;
+}
+.bib-entry::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--primary);
+}
+.bib-entry-label { font-size: 11px; color: var(--text3); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.bib-input-big {
+  width: 100%; max-width: 280px; text-align: center;
+  font-size: 44px; font-weight: 800; padding: 14px;
+  border: 2px solid var(--border); border-radius: 16px;
+  background: var(--surface2); color: var(--text);
+  letter-spacing: 8px; font-family: 'Inter', monospace;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.bib-input-big:focus {
+  outline: none; border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary-dim);
+}
+.confirm-msg { font-size: 13px; font-weight: 600; min-height: 20px; }
+
+.recent-bibs { display: flex; flex-wrap: wrap; gap: 7px; }
+.bib-tag {
+  padding: 5px 12px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 20px;
+  font-size: 12px; color: var(--text2);
+  display: flex; align-items: center; gap: 6px;
+}
+
+/* ── SECTIONS & CARDS ── */
+.section-title {
+  font-size: 10px; font-weight: 700; color: var(--text3);
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 10px; margin-top: 22px;
+}
+.card-block {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border); padding: 18px; margin-bottom: 14px;
+}
+.pwd-block {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border); padding: 18px; margin-bottom: 14px;
+}
+.pwd-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.pwd-label { font-size: 13px; color: var(--text2); min-width: 110px; }
+.pwd-note { font-size: 12px; color: var(--text3); margin-top: 6px; }
+
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+@media(max-width:480px){ .setup-grid { grid-template-columns: 1fr; } }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+.add-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ── CHECKPOINT LIST ── */
+.checkpoint-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.checkpoint-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 13px;
+  background: var(--surface2); border-radius: 10px; border: 1px solid var(--border);
+}
+.cp-km-label { font-size: 13px; font-weight: 700; color: var(--text); flex-shrink: 0; }
+.cp-name-label { font-size: 13px; color: var(--text2); flex: 1; }
+.cp-delete { background: none; border: none; color: var(--text3); cursor: pointer; padding: 3px 6px; border-radius: 6px; font-size: 15px; transition: all 0.12s; }
+.cp-delete:hover { color: var(--error); background: var(--error-dim); }
+
+/* ── RUNNER LIST ── */
+.name-list { display: flex; flex-direction: column; gap: 5px; max-height: 280px; overflow-y: auto; }
+.name-item {
+  display: flex; align-items: center; gap: 9px; padding: 6px 10px;
+  background: var(--surface2); border-radius: 9px; border: 1px solid var(--border);
+}
+.name-bib { font-family: monospace; font-weight: 700; font-size: 13px; min-width: 44px; color: var(--primary); }
+.name-str { flex: 1; font-size: 13px; color: var(--text); }
+.name-format { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+.del-name { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 15px; transition: all 0.12s; }
+.del-name:hover { color: var(--error); }
+
+/* ── FORMATS ── */
+.format-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.format-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 13px;
+  background: var(--surface2); border-radius: 10px; border: 1px solid var(--border);
+}
+.format-color-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.format-code { font-family: monospace; font-weight: 700; font-size: 13px; min-width: 38px; color: var(--text); }
+.format-label-str { flex: 1; font-size: 13px; color: var(--text2); }
+.format-delete { background: none; border: none; color: var(--text3); cursor: pointer; padding: 2px 6px; border-radius: 5px; font-size: 15px; transition: all 0.12s; }
+.format-delete:hover { color: var(--error); background: var(--error-dim); }
+
+.format-colors-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.color-swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: all 0.12s; }
+.color-swatch.selected, .color-swatch:hover { border-color: white; transform: scale(1.15); }
+
+/* ── EMPTY STATE ── */
+.empty-state { text-align: center; padding: 52px 20px; color: var(--text3); }
+.empty-icon { font-size: 48px; margin-bottom: 14px; opacity: 0.25; }
+
+/* ── MODAL ── */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7); z-index: 200;
+  align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border);
+  padding: 24px; max-width: 440px; width: 92%; max-height: 85vh; overflow-y: auto;
+  box-shadow: var(--shadow);
+  animation: modalIn 0.18s ease;
+}
+@keyframes modalIn { from { opacity:0; transform:scale(0.95) translateY(8px); } to { opacity:1; transform:scale(1) translateY(0); } }
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; color: var(--text); }
+.modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--text3); transition: color 0.12s; }
+.modal-close:hover { color: var(--text); }
+.modal-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--border2); font-size: 13px; color: var(--text2);
+}
+.modal-row:last-child { border-bottom: none; }
+.cp-status-passed { color: var(--success); font-weight: 600; }
+.cp-status-pending { color: var(--text3); }
+
+/* ── SPINNER ── */
+.connecting { text-align: center; padding: 64px 20px; color: var(--text3); font-size: 14px; }
+.spinner {
+  width: 34px; height: 34px; border: 3px solid var(--border);
+  border-top-color: var(--primary); border-radius: 50%;
+  animation: spin 0.7s linear infinite; margin: 0 auto 16px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.info-box { padding: 12px 14px; background: var(--success-dim); border-radius: 10px; border: 1px solid rgba(34,197,94,0.25); font-size: 13px; color: var(--success); margin-bottom: 14px; }
+
+/* ── CARTE IMAGE ── */
+.map-image-container {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border); margin-bottom: 18px; overflow: hidden;
+}
+.map-image-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 14px; border-bottom: 1px solid var(--border);
+}
+.map-image-title { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; }
+.map-image-wrap { position: relative; text-align: center; background: var(--surface2); min-height: 60px; }
+.map-image-wrap img { max-width: 100%; max-height: 400px; display: block; margin: 0 auto; }
+.map-placeholder { padding: 36px 20px; color: var(--text3); font-size: 13px; }
+.map-upload-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
+  border-radius: 9px; border: 1.5px dashed var(--border);
+  background: transparent; color: var(--text3); font-size: 12px; cursor: pointer;
+  transition: all 0.15s; font-family: inherit;
+}
+.map-upload-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-dim); }
+#map-file-input { display: none; }
+
+/* ── IMPORT CSV/EXCEL ── */
+.import-zone {
+  border: 2px dashed var(--border); border-radius: 12px; padding: 26px;
+  text-align: center; cursor: pointer; transition: all 0.2s; background: var(--surface2);
+  margin-bottom: 12px;
+}
+.import-zone:hover, .import-zone.drag-over { border-color: var(--primary); background: var(--primary-dim); }
+.import-zone-icon { font-size: 32px; margin-bottom: 8px; }
+.import-zone-text { font-size: 13px; color: var(--text2); }
+.import-zone-sub { font-size: 12px; color: var(--text3); margin-top: 4px; }
+#import-file-input { display: none; }
+
+.import-preview {
+  background: var(--surface2); border-radius: 10px; border: 1px solid var(--border);
+  overflow: hidden; margin-bottom: 12px;
+}
+.import-preview table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.import-preview th { padding: 7px 10px; background: var(--surface3); color: var(--text3); font-weight: 600; text-transform: uppercase; font-size: 10px; border-bottom: 1px solid var(--border); text-align: left; letter-spacing: 0.5px; }
+.import-preview td { padding: 6px 10px; border-bottom: 1px solid var(--border2); color: var(--text2); }
+.import-preview tr:last-child td { border-bottom: none; }
+.import-preview .scroll-wrap { max-height: 200px; overflow-y: auto; }
+
+.col-mapping { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: 13px; color: var(--text2); }
+.col-mapping select { padding: 5px 9px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 13px; background: var(--surface2); color: var(--text); font-family: inherit; }
+.col-mapping select:focus { outline: none; border-color: var(--primary); }
+
+/* ── LISTE DES PASSAGES ── */
+.passages-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.passages-toolbar .filter-select,
+.passages-toolbar .search-input { font-size: 12px; padding: 6px 10px; }
+.passages-count-badge {
+  margin-left: auto; font-size: 12px; color: var(--text3); font-weight: 600;
+  background: var(--surface2); padding: 4px 12px; border-radius: 20px;
+  white-space: nowrap; border: 1px solid var(--border);
+}
+
+.passages-table-wrap {
+  background: var(--surface); border-radius: var(--r-card);
+  border: 1px solid var(--border); overflow: hidden; overflow-x: auto;
+}
+.passages-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
+.passages-table th {
+  text-align: left; padding: 9px 13px; font-size: 10px; font-weight: 700;
+  color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px;
+  background: var(--surface2); border-bottom: 1px solid var(--border);
+  cursor: pointer; user-select: none; white-space: nowrap;
+}
+.passages-table th:hover { background: var(--surface3); color: var(--text); }
+.passages-table th .sort-arrow { margin-left: 4px; opacity: 0.35; font-size: 10px; }
+.passages-table th.sorted .sort-arrow { opacity: 1; color: var(--primary); }
+.passages-table td { padding: 9px 13px; border-bottom: 1px solid var(--border2); vertical-align: middle; color: var(--text); }
+.passages-table tr:last-child td { border-bottom: none; }
+.passages-table tr:hover td { background: rgba(255,255,255,0.025); }
+
+.passage-del-btn {
+  background: none; border: none; cursor: pointer; color: var(--surface3);
+  padding: 4px 7px; border-radius: 6px; font-size: 14px; transition: all 0.12s; line-height: 1;
+}
+.passage-del-btn:hover { color: var(--error); background: var(--error-dim); }
+
+.passage-time-badge {
+  font-family: 'Inter', monospace; font-size: 12px; font-weight: 600;
+  background: var(--surface2); border: 1px solid var(--border);
+  padding: 2px 8px; border-radius: 6px; color: var(--text);
+}
+.cp-pill {
+  display: inline-block; font-size: 11px; font-weight: 600;
+  padding: 3px 9px; border-radius: 20px;
+  background: rgba(34,197,94,0.12); color: var(--success);
+  border: 1px solid rgba(34,197,94,0.25);
+}
+
+/* ── FOCUS COUREUR ── */
+.focus-bar {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 14px; margin-bottom: 14px;
+}
+.focus-bar-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; white-space: nowrap; }
+.focus-bib-input {
+  width: 110px; padding: 7px 11px; background: var(--surface2);
+  border: 1.5px solid var(--border); border-radius: var(--r-input);
+  color: var(--text); font-family: 'Inter', monospace; font-size: 15px;
+  font-weight: 700; text-align: center; letter-spacing: 3px; transition: border-color 0.15s;
+}
+.focus-bib-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-dim); }
+.focus-bib-btn {
+  padding: 7px 16px; border-radius: var(--r-btn); border: 1.5px solid var(--primary);
+  background: var(--primary-dim); color: var(--primary); font-size: 13px; font-weight: 600;
+  cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap;
+}
+.focus-bib-btn:hover { background: var(--primary); color: white; }
+.focus-clear-btn {
+  padding: 7px 13px; border-radius: var(--r-btn); border: 1px solid var(--border);
+  background: transparent; color: var(--text3); font-size: 12px; font-weight: 500;
+  cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.focus-clear-btn:hover { background: var(--surface2); color: var(--text); }
+
+/* Focus runner card */
+.focus-card {
+  background: var(--surface); border: 1px solid var(--primary-border);
+  border-radius: var(--r-card); overflow: hidden; margin-bottom: 18px;
+  box-shadow: 0 0 0 1px var(--primary-border), 0 8px 32px rgba(252,76,2,0.08);
+  animation: slideDown 0.2s ease;
+}
+.focus-card-header {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 12px; padding: 16px 20px;
+  background: linear-gradient(135deg, rgba(252,76,2,0.12) 0%, transparent 70%);
+  border-bottom: 1px solid var(--border);
+}
+.focus-card-identity { display: flex; align-items: center; gap: 14px; }
+.focus-card-bib {
+  width: 52px; height: 52px; background: var(--primary); border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Inter', monospace; font-size: 18px; font-weight: 800; color: white;
+  box-shadow: 0 4px 14px rgba(252,76,2,0.4); flex-shrink: 0;
+}
+.focus-card-name { font-size: 18px; font-weight: 700; color: var(--text); }
+.focus-card-meta { font-size: 12px; color: var(--text3); margin-top: 2px; }
+.focus-card-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+.focus-stat { text-align: center; }
+.focus-stat-val { font-size: 22px; font-weight: 800; color: var(--primary); line-height: 1; }
+.focus-stat-lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 3px; }
+
+/* Focus timeline */
+.focus-timeline { padding: 16px 20px; }
+.focus-timeline-title { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 14px; }
+.focus-cp-row {
+  display: flex; align-items: center; gap: 0; margin-bottom: 0;
+}
+.focus-cp-line-wrap { display: flex; flex-direction: column; align-items: center; width: 28px; flex-shrink: 0; }
+.focus-cp-dot-outer {
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface3);
+  display: flex; align-items: center; justify-content: center; background: var(--surface2); transition: all 0.2s;
+}
+.focus-cp-dot-outer.passed { border-color: var(--success); background: var(--success); box-shadow: 0 0 8px rgba(34,197,94,0.5); }
+.focus-cp-dot-outer.current { border-color: var(--primary); background: var(--primary); box-shadow: 0 0 10px rgba(252,76,2,0.5); animation: pulseOrange 1.4s infinite; }
+@keyframes pulseOrange { 0%,100%{box-shadow:0 0 8px rgba(252,76,2,0.5)} 50%{box-shadow:0 0 18px rgba(252,76,2,0.9)} }
+.focus-cp-line { width: 2px; height: 28px; background: var(--surface3); transition: background 0.2s; }
+.focus-cp-line.passed { background: var(--success); }
+.focus-cp-content {
+  flex: 1; display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px; margin-left: 10px; border-radius: 10px; margin-bottom: 4px;
+  background: var(--surface2); border: 1px solid var(--border); transition: all 0.15s;
+}
+.focus-cp-content.passed { border-color: rgba(34,197,94,0.2); background: rgba(34,197,94,0.05); }
+.focus-cp-content.current { border-color: var(--primary-border); background: var(--primary-dim); }
+.focus-cp-info { font-size: 13px; font-weight: 600; color: var(--text); }
+.focus-cp-km { font-size: 11px; color: var(--text3); margin-top: 1px; }
+.focus-cp-right { text-align: right; }
+.focus-cp-time { font-family: 'Inter', monospace; font-size: 14px; font-weight: 700; color: var(--success); }
+.focus-cp-rank { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.focus-cp-pending { font-size: 12px; color: var(--text3); font-style: italic; }
+
+/* ── FILTRE ACTIF BANNIÈRE ── */
+.active-filter-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 12px; margin-bottom: 14px;
+  background: rgba(252,76,2,0.10); border: 1px solid var(--primary-border);
+  animation: slideDown 0.18s ease;
+}
+@keyframes slideDown { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+.active-filter-label { font-size: 13px; font-weight: 600; color: var(--primary); flex: 1; }
+.active-filter-sub { font-size: 12px; color: var(--text3); }
+.clear-filter-btn {
+  padding: 5px 13px; border-radius: 8px; border: 1px solid var(--primary-border);
+  background: transparent; color: var(--primary); font-size: 12px; font-weight: 600;
+  cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap;
+}
+.clear-filter-btn:hover { background: var(--primary-dim); }
+
+/* ── CLASSEMENT PAR CP — colonne heure au cp ── */
+.time-at-cp { font-family: 'Inter', monospace; font-size: 13px; font-weight: 700; color: var(--primary); }
+
+/* ── EDIT RUNNER INLINE ── */
+.name-item.editing { background: var(--surface3); border-color: var(--primary-border); flex-wrap: wrap; gap: 6px; }
+.edit-runner-form { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; width: 100%; }
+.edit-runner-form .form-input { font-size: 13px; padding: 6px 10px; }
+
+/* ── RANKING SECTION HEADER ── */
+.ranking-section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 14px; background: var(--surface2); border-bottom: 1px solid var(--border);
+}
+.ranking-section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; display: flex; align-items: center; gap: 8px; }
+.ranking-section-count {
+  font-size: 11px; color: var(--text3); background: var(--surface3);
+  border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px;
+}
+</style>
+</head>
+<body>
+
+<!-- ── FIREBASE CONFIG SCREEN ── -->
+<div class="config-screen" id="screen-firebase">
+  <div class="config-card">
+    <div style="font-size:32px;text-align:center;margin-bottom:16px;">🔥</div>
+    <div class="config-title">Connecter Firebase</div>
+    <div class="config-sub">Pour synchroniser les données en temps réel entre tous les appareils, connectez un projet Firebase gratuit. Opération unique, 5 minutes.</div>
+    <div class="step-block">
+      <div class="step-title"><span class="step-num">1</span>Créer un projet Firebase</div>
+      <div class="step-body">Allez sur <a href="https://console.firebase.google.com" target="_blank" style="color:var(--primary);">console.firebase.google.com</a> → <strong>Créer un projet</strong> → donnez-lui un nom → désactivez Google Analytics → <strong>Créer</strong>.</div>
+    </div>
+    <div class="step-block">
+      <div class="step-title"><span class="step-num">2</span>Activer Realtime Database</div>
+      <div class="step-body">
+        Dans le menu gauche → <strong>Build</strong> → <strong>Realtime Database</strong> → <strong>Create Database</strong> → choisissez une région → mode <strong>Test</strong> → <strong>Enable</strong>.<br><br>
+        Puis dans l'onglet <strong>Rules</strong>, remplacez par :
+        <div class="code-block">{"rules":{".read":true,".write":true}}</div>
+        Cliquez <strong>Publish</strong>.
+      </div>
+    </div>
+    <div class="step-block">
+      <div class="step-title"><span class="step-num">3</span>Récupérer les clés</div>
+      <div class="step-body">Roue dentée ⚙️ → <strong>Project settings</strong> → section <strong>Your apps</strong> → icône <strong>&lt;/&gt;</strong> (Web) → enregistrez l'app → copiez l'objet <code>firebaseConfig</code>.</div>
+    </div>
+    <div class="step-block">
+      <div class="step-title"><span class="step-num">4</span>Collez la configuration ici</div>
+      <div class="step-body" style="margin-bottom:10px;">Collez la valeur de <code>databaseURL</code></div>
+      <input class="config-input" id="fb-db-url" placeholder="https://mon-projet-default-rtdb.firebaseio.com" />
+      <div class="step-body" style="margin-bottom:8px;">Collez la valeur de <code>apiKey</code></div>
+      <input class="config-input" id="fb-api-key" placeholder="AIzaSy..." />
+      <div class="step-body" style="margin-bottom:8px;">Collez la valeur de <code>projectId</code></div>
+      <input class="config-input" id="fb-project-id" placeholder="mon-projet-12345" />
+      <button class="config-btn" onclick="connectFirebase()">🔗 Connecter et continuer</button>
+      <div class="config-error" id="fb-error"></div>
+    </div>
+    <div class="or-line">── ou ──</div>
+    <button class="btn" style="width:100%;justify-content:center;" onclick="useLocalStorage()">🖥 Utiliser en local (un seul appareil, sans sync)</button>
+  </div>
+</div>
+
+<!-- ── LOGIN SCREEN ── -->
+<div class="login-screen" id="screen-login" style="display:none;">
+  <div class="login-card">
+    <div class="login-logo">🏃</div>
+    <div class="login-title" id="login-race-title">Suivi de Course</div>
+    <div class="login-sub">Choisissez votre rôle et entrez votre code d'accès</div>
+    <div class="role-btns">
+      <button class="role-btn active" onclick="setRole('spectateur')" id="role-btn-spectateur">👁 Spectateur</button>
+      <button class="role-btn" onclick="setRole('benevole')" id="role-btn-benevole">📲 Bénévole</button>
+      <button class="role-btn" onclick="setRole('admin')" id="role-btn-admin">⚙️ Admin</button>
+    </div>
+    <div id="login-pass-block" style="display:none;">
+      <input class="login-input" type="password" id="login-input" placeholder="Code d'accès" onkeydown="if(event.key==='Enter') doLogin()" />
+    </div>
+    <button class="login-btn" onclick="doLogin()">Accéder →</button>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-hint" id="login-hint">Les spectateurs accèdent librement au classement en direct.</div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div class="app" id="screen-app">
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">🏃</div>
+      <div>
+        <div class="race-title" id="race-name-display">Ma Course</div>
+        <div class="race-subtitle" id="race-date-display">—</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div> En direct</div>
+      <span class="role-badge" id="role-badge">spectateur</span>
+      <button class="logout-btn" onclick="doLogout()">✕ Quitter</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs-bar">
+    <button class="tab active" onclick="switchTab('classement')">🏆 Classement</button>
+    <button class="tab tab-benevole" onclick="switchTab('benevole')" style="display:none;">📲 Bénévole</button>
+    <button class="tab tab-admin" onclick="switchTab('config')" style="display:none;">⚙️ Admin</button>
+  </div>
+
+  <!-- ── CLASSEMENT ── -->
+  <div class="panel active" id="panel-classement">
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-val" id="stat-runners">0</div><div class="stat-lbl">Coureurs inscrits</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-checkpoints">0</div><div class="stat-lbl">Points de passage</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-scans">0</div><div class="stat-lbl">Passages enregistrés</div></div>
+    </div>
+
+    <!-- Carte du parcours (lecture seule) -->
+    <div class="map-image-container" id="map-container">
+      <div class="map-image-header">
+        <span class="map-image-title">🗺 Carte du parcours</span>
+      </div>
+      <div class="map-image-wrap" id="map-image-wrap">
+        <div class="map-placeholder" id="map-placeholder">
+          <div style="font-size:32px;margin-bottom:8px;opacity:0.3;">🗺</div>
+          <div id="map-placeholder-text" style="color:var(--text3);font-size:13px;">Aucune carte — à configurer dans l'onglet Admin</div>
+        </div>
+        <img id="map-image" src="" alt="Carte du parcours" style="display:none;" />
+      </div>
+    </div>
+
+    <!-- Focus coureur -->
+    <div class="focus-bar">
+      <span class="focus-bar-label">🎯 Focus coureur</span>
+      <input class="focus-bib-input" type="number" id="focus-bib-input" placeholder="000" min="1" max="9999" inputmode="numeric" onkeydown="if(event.key==='Enter') applyFocusRunner()" />
+      <button class="focus-bib-btn" onclick="applyFocusRunner()">Voir le coureur</button>
+      <button class="focus-clear-btn" id="focus-clear-btn" onclick="clearFocusRunner()" style="display:none;">✕ Effacer</button>
+    </div>
+    <!-- Fiche focus -->
+    <div id="focus-runner-card" style="display:none;"></div>
+
+    <!-- Onglets par format de course -->
+    <div id="format-tabs-container" style="display:none;">
+      <div class="format-tabs" id="format-tabs"></div>
+    </div>
+
+    <div class="filter-bar">
+      <select class="filter-select" id="cp-filter" onchange="onCpFilterChange()"><option value="all">Tous les points</option></select>
+      <select class="filter-select" id="sort-filter" onchange="renderRanking()">
+        <option value="progress">Par avancement</option>
+        <option value="last-time">Par heure de passage</option>
+        <option value="bib">Par dossard</option>
+      </select>
+      <input class="search-input" id="search-input" type="text" placeholder="🔍 Rechercher dossard ou nom..." oninput="renderRanking()" />
+    </div>
+    <!-- Bannière filtre actif -->
+    <div class="active-filter-bar" id="active-filter-bar" style="display:none;">
+      <div>
+        <div class="active-filter-label" id="active-filter-label">📍 Classement au point —</div>
+        <div class="active-filter-sub">Classement des coureurs ayant franchi ce point, trié par heure de passage</div>
+      </div>
+      <button class="clear-filter-btn" onclick="clearCpFilter()">✕ Supprimer le filtre</button>
+    </div>
+    <div id="ranking-container">
+      <div class="table-wrap"><div class="empty-state"><div class="empty-icon">🚩</div><div style="font-size:15px;font-weight:600;">En attente des données...</div></div></div>
+    </div>
+  </div>
+
+  <!-- ── BENEVOLE ── -->
+  <div class="panel" id="panel-benevole">
+    <div class="section-title">Mon point de passage</div>
+    <div class="cp-selector" id="cp-selector"><div style="font-size:13px;color:var(--text3);">Aucun point configuré.</div></div>
+    <div class="bib-entry">
+      <div class="bib-entry-label">Numéro de dossard</div>
+      <input class="bib-input-big" type="number" id="bib-input" placeholder="000" min="1" max="9999" onkeydown="handleBibKey(event)" autocomplete="off" inputmode="numeric" />
+      <button class="btn btn-primary" onclick="recordBib()">✓ Enregistrer le passage</button>
+      <div class="confirm-msg" id="confirm-msg"></div>
+    </div>
+    <div class="section-title">Derniers passages enregistrés</div>
+    <div class="recent-bibs" id="recent-bibs"><div style="font-size:13px;color:var(--text3);">Aucun passage.</div></div>
+
+    <!-- ── TOUS LES PASSAGES ── -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:24px;margin-bottom:10px;">
+      <div class="section-title" style="margin:0;">Tous les passages enregistrés</div>
+      <button class="btn btn-danger" style="font-size:12px;padding:5px 12px;"
+        onclick="if(confirm('Effacer TOUS les passages enregistrés ?')) clearPassages()">🗑 Tout effacer</button>
+    </div>
+    <div class="passages-toolbar">
+      <select class="filter-select" id="plist-cp-filter" onchange="renderPassagesList()">
+        <option value="all">Tous les points</option>
+      </select>
+      <select class="filter-select" id="plist-format-filter" onchange="renderPassagesList()">
+        <option value="all">Tous les formats</option>
+      </select>
+      <input class="search-input" id="plist-search" type="text" placeholder="🔍 Dossard ou nom…" oninput="renderPassagesList()" style="min-width:140px;font-size:12px;padding:6px 10px;" />
+      <span class="passages-count-badge" id="plist-count">0 passage</span>
+    </div>
+    <div class="passages-table-wrap">
+      <table class="passages-table" id="passages-table">
+        <thead>
+          <tr>
+            <th onclick="sortPassages('bib')"    data-col="bib">Dossard <span class="sort-arrow">↕</span></th>
+            <th onclick="sortPassages('name')"   data-col="name">Coureur <span class="sort-arrow">↕</span></th>
+            <th onclick="sortPassages('format')" data-col="format">Format <span class="sort-arrow">↕</span></th>
+            <th onclick="sortPassages('cp')"     data-col="cp">Point de passage <span class="sort-arrow">↕</span></th>
+            <th onclick="sortPassages('time')"   data-col="time">Heure <span class="sort-arrow">↕</span></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="passages-table-body">
+          <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text3);font-size:13px;">Aucun passage enregistré.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── CONFIG / ADMIN ── -->
+  <div class="panel" id="panel-config">
+    <div class="card-block">
+      <div class="section-title" style="margin-top:0;">Informations de la course</div>
+      <div class="setup-grid">
+        <div class="form-group">
+          <label class="form-label">Nom de la course</label>
+          <input class="form-input" id="race-name-input" type="text" placeholder="Trail des Cailloux" oninput="updateRaceMeta()" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input class="form-input" id="race-date-input" type="date" oninput="updateRaceMeta()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- CARTE DU PARCOURS (admin) -->
+    <div class="card-block">
+      <div class="section-title" style="margin-top:0;">🗺 Carte du parcours</div>
+      <div id="admin-map-preview" style="margin-bottom:12px;">
+        <div id="admin-map-placeholder" style="background:var(--surface2);border-radius:10px;padding:24px;text-align:center;color:var(--text3);font-size:13px;border:2px dashed var(--border);">
+          <div style="font-size:28px;margin-bottom:6px;opacity:0.3;">🗺</div>
+          Aucune image de carte chargée
+        </div>
+        <img id="admin-map-thumb" src="" alt="" style="display:none;max-width:100%;max-height:220px;border-radius:10px;object-fit:contain;" />
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <label class="btn btn-primary" for="map-file-input" style="cursor:pointer;">📁 Choisir une image</label>
+        <button class="btn btn-danger" id="admin-map-del-btn" onclick="removeMapImage()" style="display:none;">🗑 Supprimer la carte</button>
+      </div>
+      <input type="file" id="map-file-input" accept="image/*" onchange="handleMapImageUpload(event)" style="display:none;" />
+      <div style="font-size:11px;color:var(--text3);margin-top:8px;">Format JPG, PNG, WebP — max 3 Mo. Visible par tous dans l'onglet Classement.</div>
+    </div>
+
+    <div class="pwd-block">
+      <div class="section-title" style="margin-top:0;">🔐 Codes d'accès</div>
+      <div class="pwd-row">
+        <span class="pwd-label">📲 Bénévoles</span>
+        <input class="pwd-input form-input" id="pwd-benevole" type="text" placeholder="ex: benevole2025" />
+      </div>
+      <div class="pwd-row">
+        <span class="pwd-label">⚙️ Admins</span>
+        <input class="pwd-input form-input" id="pwd-admin" type="text" placeholder="ex: admin_secret" />
+      </div>
+      <button class="btn btn-primary" style="margin-top:6px;" onclick="savePwds()">💾 Enregistrer les codes</button>
+      <div class="pwd-note">Les spectateurs n'ont pas besoin de code.</div>
+    </div>
+
+    <!-- FORMATS DE COURSE -->
+    <div class="card-block">
+      <div class="section-title" style="margin-top:0;">🏷 Formats de course <span style="font-weight:400;color:var(--text3);">(max 10)</span></div>
+      <div class="format-list" id="format-list"><div style="font-size:13px;color:var(--text3);">Aucun format.</div></div>
+      <div class="add-row" style="margin-top:8px;">
+        <input class="form-input" id="new-format-code" type="text" placeholder="Code (S, M, L…)" style="width:90px;" maxlength="8" />
+        <input class="form-input" id="new-format-label" type="text" placeholder="Libellé (ex: Trail court)" style="flex:1;min-width:130px;" onkeydown="if(event.key==='Enter') addFormat()" />
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div class="format-colors-pick" id="format-color-picker"></div>
+        </div>
+        <button class="btn btn-primary" onclick="addFormat()">+ Ajouter</button>
+      </div>
+    </div>
+
+    <!-- POINTS DE PASSAGE -->
+    <div class="card-block">
+      <div class="section-title" style="margin-top:0;">Points de passage</div>
+      <div class="checkpoint-list" id="checkpoint-list"><div style="font-size:13px;color:var(--text3);">Aucun point.</div></div>
+      <div class="add-row">
+        <input class="form-input" id="new-cp-km" type="number" placeholder="Km" min="0" max="999" style="width:75px;" />
+        <input class="form-input" id="new-cp-name" type="text" placeholder="Nom (ex: Ravitaillement)" style="flex:1;min-width:130px;" onkeydown="if(event.key==='Enter') addCheckpoint()" />
+        <button class="btn btn-primary" onclick="addCheckpoint()">+ Ajouter</button>
+      </div>
+    </div>
+
+    <!-- COUREURS + IMPORT -->
+    <div class="card-block">
+      <div class="section-title" style="margin-top:0;">Coureurs <span style="font-weight:400;color:var(--text3);">(optionnel)</span></div>
+
+      <!-- Import CSV/Excel -->
+      <div style="margin-bottom:14px;">
+        <div style="font-size:12px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">📥 Importer depuis fichier</div>
+        <div class="import-zone" id="import-zone" onclick="document.getElementById('import-file-input').click()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <div class="import-zone-icon">📄</div>
+          <div class="import-zone-text">Glissez un fichier CSV ou Excel ici</div>
+          <div class="import-zone-sub">ou cliquez pour choisir un fichier (.csv, .xlsx, .xls)</div>
+        </div>
+        <input type="file" id="import-file-input" accept=".csv,.xlsx,.xls" onchange="handleImportFile(event)" />
+
+        <div id="import-panel" style="display:none;">
+          <div style="font-size:12px;color:var(--text2);font-weight:600;margin-bottom:8px;">Associer les colonnes :</div>
+          <div class="col-mapping">
+            <label>Dossard : <select id="col-bib"></select></label>
+            <label>Nom : <select id="col-name"></select></label>
+            <label>Format course : <select id="col-format"><option value="">— non défini —</option></select></label>
+          </div>
+          <div id="import-preview" class="import-preview"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-green" onclick="confirmImport()">✓ Importer les participants</button>
+            <button class="btn" onclick="cancelImport()">Annuler</button>
+          </div>
+          <div id="import-msg" style="font-size:13px;margin-top:8px;min-height:18px;"></div>
+        </div>
+      </div>
+
+      <!-- Ajout manuel -->
+      <div style="font-size:12px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">✏️ Ajout manuel</div>
+      <div class="add-row" style="margin-bottom:10px;">
+        <input class="form-input" id="new-runner-bib" type="number" placeholder="Dossard" style="width:86px;" />
+        <input class="form-input" id="new-runner-name" type="text" placeholder="Prénom Nom" style="flex:1;min-width:130px;" onkeydown="if(event.key==='Enter') addRunner()" />
+        <select class="form-input" id="new-runner-format" style="width:100px;">
+          <option value="">Format…</option>
+        </select>
+        <button class="btn" onclick="addRunner()">+ Ajouter</button>
+      </div>
+      <div class="name-list" id="runner-name-list"><div style="font-size:13px;color:var(--text3);padding:4px 8px;">Aucun coureur.</div></div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <button class="btn btn-danger" onclick="if(confirm('Effacer tous les passages ?')) clearPassages()">🗑 Effacer les passages</button>
+      <button class="btn" onclick="exportCSV()">⬇ Exporter CSV</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DÉTAIL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modal-title-text">Détail</span>
+      <button class="modal-close" onclick="document.getElementById('modal-overlay').classList.remove('open')">×</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let db = null;
+let useLocal = false;
+let currentRole = 'spectateur';
+let selectedCp = null;
+let recentBibs = [];
+let activeFormatFilter = 'all';
+let importData = null;
+let passagesSort = { col: 'time', dir: 'desc' };
+let importHeaders = [];
+let selectedFormatColor = 'var(--primary)';
+
+// Palette de couleurs pour les formats
+const FORMAT_COLORS = ['var(--primary)','#3B82F6','#1D9E75','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#84CC16','#F97316','#64748B'];
+
+let state = {
+  raceName: '', raceDate: '',
+  checkpoints: [], passages: {}, runners: {},
+  passwords: { benevole: '', admin: '' },
+  formats: [],       // [{code, label, color}]
+  mapImage: null     // base64 data URL
+};
+
+// ═══════════════════════════════════════════════
+//  FIREBASE SETUP
+// ═══════════════════════════════════════════════
+function connectFirebase() {
+  const dbUrl = document.getElementById('fb-db-url').value.trim();
+  const apiKey = document.getElementById('fb-api-key').value.trim();
+  const projectId = document.getElementById('fb-project-id').value.trim();
+  const errEl = document.getElementById('fb-error');
+  if (!dbUrl || !apiKey || !projectId) { errEl.textContent = 'Remplissez tous les champs.'; return; }
+  if (!dbUrl.startsWith('https://')) { errEl.textContent = "L'URL doit commencer par https://"; return; }
+  errEl.textContent = '';
+  try {
+    if (!firebase.apps.length) firebase.initializeApp({ apiKey, databaseURL: dbUrl, projectId });
+    db = firebase.database();
+    db.ref('.info/connected').once('value').then(() => {
+      localStorage.setItem('fb_config', JSON.stringify({ dbUrl, apiKey, projectId }));
+      startApp();
+    }).catch(e => { errEl.textContent = 'Connexion échouée : ' + e.message; });
+  } catch(e) { errEl.textContent = 'Erreur : ' + e.message; }
+}
+
+function useLocalStorage() { useLocal = true; localStorage.setItem('fb_config', 'local'); startApp(); }
+
+function tryAutoConnect() {
+  const saved = localStorage.getItem('fb_config');
+  if (!saved) { showScreen('firebase'); return; }
+  if (saved === 'local') { useLocal = true; startApp(); return; }
+  try {
+    const cfg = JSON.parse(saved);
+    if (!firebase.apps.length) firebase.initializeApp({ apiKey: cfg.apiKey, databaseURL: cfg.dbUrl, projectId: cfg.projectId });
+    db = firebase.database();
+    startApp();
+  } catch(e) { showScreen('firebase'); }
+}
+
+// ═══════════════════════════════════════════════
+//  SCREENS
+// ═══════════════════════════════════════════════
+function showScreen(name) {
+  document.getElementById('screen-firebase').style.display = name === 'firebase' ? 'flex' : 'none';
+  document.getElementById('screen-login').style.display = name === 'login' ? 'flex' : 'none';
+  document.getElementById('screen-app').style.display = name === 'app' ? 'block' : 'none';
+}
+
+function startApp() { showScreen('login'); loadStateFromDB(); }
+
+// ═══════════════════════════════════════════════
+//  DATABASE
+// ═══════════════════════════════════════════════
+function dbRef(path) { if (useLocal) return null; return db ? db.ref(path) : null; }
+
+function loadStateFromDB() {
+  if (useLocal) {
+    try { const raw = localStorage.getItem('race_state'); if (raw) state = JSON.parse(raw); } catch(e){}
+    applyState(); return;
+  }
+  const ref = dbRef('race');
+  if (!ref) return;
+  ref.on('value', snap => {
+    const data = snap.val();
+    if (data) {
+      state = {
+        raceName: data.raceName || '',
+        raceDate: data.raceDate || '',
+        checkpoints: data.checkpoints ? Object.values(data.checkpoints).sort((a,b)=>a.km-b.km) : [],
+        passages: data.passages || {},
+        runners: data.runners || {},
+        passwords: data.passwords || { benevole: '', admin: '' },
+        formats: data.formats ? (Array.isArray(data.formats) ? data.formats : Object.values(data.formats)) : [],
+        mapImage: data.mapImage || null
+      };
+    }
+    applyState();
+  });
+}
+
+function saveState() {
+  if (useLocal) { try { localStorage.setItem('race_state', JSON.stringify(state)); } catch(e){} return; }
+  const ref = dbRef('race');
+  if (!ref) return;
+  const cpObj = {};
+  state.checkpoints.forEach(cp => { cpObj[cp.id] = cp; });
+  ref.set({
+    raceName: state.raceName, raceDate: state.raceDate,
+    checkpoints: cpObj, passages: state.passages, runners: state.runners,
+    passwords: state.passwords, formats: state.formats || [],
+    mapImage: state.mapImage || null
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  LOGIN
+// ═══════════════════════════════════════════════
+let loginRole = 'spectateur';
+
+function setRole(role) {
+  loginRole = role;
+  ['spectateur','benevole','admin'].forEach(r => document.getElementById('role-btn-'+r).classList.toggle('active', r===role));
+  document.getElementById('login-pass-block').style.display = (role==='spectateur') ? 'none' : 'block';
+  const hints = { spectateur: 'Les spectateurs accèdent librement au classement en direct.', benevole: "Entrez le code bénévole fourni par l'organisateur.", admin: "Entrez le code administrateur pour accéder à la configuration." };
+  document.getElementById('login-hint').textContent = hints[role];
+  document.getElementById('login-error').textContent = '';
+  document.getElementById('login-input').value = '';
+}
+
+function doLogin() {
+  const pwd = (document.getElementById('login-input').value||'').trim();
+  if (loginRole==='spectateur') { enterApp('spectateur'); return; }
+  if (loginRole==='benevole') { if (!state.passwords.benevole||pwd===state.passwords.benevole) { enterApp('benevole'); return; } document.getElementById('login-error').textContent='Code incorrect.'; return; }
+  if (loginRole==='admin') { if (!state.passwords.admin||pwd===state.passwords.admin) { enterApp('admin'); return; } document.getElementById('login-error').textContent='Code incorrect.'; return; }
+}
+
+function enterApp(role) {
+  currentRole = role;
+  showScreen('app');
+  const badge = document.getElementById('role-badge');
+  badge.textContent = role==='admin' ? '⚙️ Admin' : role==='benevole' ? '📲 Bénévole' : '👁 Spectateur';
+  badge.className = 'role-badge '+role;
+  document.querySelector('.tab-benevole').style.display = (role==='benevole'||role==='admin') ? '' : 'none';
+  document.querySelector('.tab-admin').style.display = role==='admin' ? '' : 'none';
+  applyState();
+  switchTab('classement');
+}
+
+function doLogout() { currentRole='spectateur'; showScreen('login'); setRole('spectateur'); document.getElementById('login-input').value=''; }
+
+// ═══════════════════════════════════════════════
+//  APPLY STATE
+// ═══════════════════════════════════════════════
+function applyState() {
+  const rn = document.getElementById('race-name-input');
+  const rd = document.getElementById('race-date-input');
+  if (rn) rn.value = state.raceName || '';
+  if (rd) rd.value = state.raceDate || '';
+  document.getElementById('race-name-display').textContent = state.raceName || 'Ma Course';
+  if (document.getElementById('login-race-title')) document.getElementById('login-race-title').textContent = state.raceName || 'Suivi de Course';
+  if (state.raceDate) {
+    const d = new Date(state.raceDate+'T12:00:00');
+    document.getElementById('race-date-display').textContent = d.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  }
+  const pbv = document.getElementById('pwd-benevole');
+  const pba = document.getElementById('pwd-admin');
+  if (pbv) pbv.value = state.passwords.benevole||'';
+  if (pba) pba.value = state.passwords.admin||'';
+  renderCheckpointList(); renderCpSelector(); updateCpFilter();
+  renderRunnerNameList(); updateStats();
+  renderFormatList(); renderFormatColorPicker(); renderFormatTabs();
+  renderRanking(); updateMapImage();
+  updateRunnerFormatSelect();
+  renderPassagesList(); updatePlistFilters();
+  if (focusedBib) renderFocusCard();
+}
+
+// ═══════════════════════════════════════════════
+//  RACE META
+// ═══════════════════════════════════════════════
+function updateRaceMeta() {
+  state.raceName = document.getElementById('race-name-input').value;
+  state.raceDate = document.getElementById('race-date-input').value;
+  document.getElementById('race-name-display').textContent = state.raceName || 'Ma Course';
+  saveState();
+}
+
+function savePwds() {
+  state.passwords.benevole = document.getElementById('pwd-benevole').value.trim();
+  state.passwords.admin = document.getElementById('pwd-admin').value.trim();
+  saveState(); alert('✅ Codes enregistrés !');
+}
+
+// ═══════════════════════════════════════════════
+//  FORMATS DE COURSE
+// ═══════════════════════════════════════════════
+function renderFormatColorPicker() {
+  const el = document.getElementById('format-color-picker');
+  if (!el) return;
+  el.innerHTML = FORMAT_COLORS.map(c => `<div class="color-swatch ${c===selectedFormatColor?'selected':''}" style="background:${c};" onclick="selectFormatColor('${c}')"></div>`).join('');
+}
+
+function selectFormatColor(c) { selectedFormatColor = c; renderFormatColorPicker(); }
+
+function addFormat() {
+  const code = document.getElementById('new-format-code').value.trim().toUpperCase();
+  const label = document.getElementById('new-format-label').value.trim();
+  if (!code) { alert('Entrez un code de format.'); return; }
+  if (!state.formats) state.formats = [];
+  if (state.formats.length >= 10) { alert('Maximum 10 formats de course.'); return; }
+  if (state.formats.find(f => f.code === code)) { alert('Ce code existe déjà.'); return; }
+  state.formats.push({ code, label: label || code, color: selectedFormatColor });
+  document.getElementById('new-format-code').value = '';
+  document.getElementById('new-format-label').value = '';
+  saveState(); renderFormatList(); renderFormatTabs(); updateRunnerFormatSelect(); renderRanking(); updatePlistFilters();
+}
+
+function removeFormat(code) {
+  if (!confirm('Supprimer ce format ?')) return;
+  state.formats = state.formats.filter(f => f.code !== code);
+  saveState(); renderFormatList(); renderFormatTabs(); updateRunnerFormatSelect(); renderRanking(); updatePlistFilters();
+}
+
+function renderFormatList() {
+  const el = document.getElementById('format-list');
+  if (!el) return;
+  if (!state.formats || !state.formats.length) { el.innerHTML = '<div style="font-size:13px;color:var(--text3);">Aucun format. Les coureurs pourront quand même être listés sans format.</div>'; return; }
+  el.innerHTML = state.formats.map(f => `
+    <div class="format-item">
+      <div class="format-color-dot" style="background:${f.color};"></div>
+      <span class="format-code">${f.code}</span>
+      <span class="format-label-str">${f.label}</span>
+      <button class="format-delete" onclick="removeFormat('${f.code}')">✕</button>
+    </div>`).join('');
+}
+
+function renderFormatTabs() {
+  const container = document.getElementById('format-tabs-container');
+  const el = document.getElementById('format-tabs');
+  if (!el || !container) return;
+  if (!state.formats || state.formats.length < 2) { container.style.display = 'none'; activeFormatFilter = 'all'; return; }
+  container.style.display = '';
+  el.innerHTML = `<button class="format-tab ${activeFormatFilter==='all'?'active':''}" onclick="setFormatFilter('all')">Tous</button>` +
+    state.formats.map(f => `<button class="format-tab ${activeFormatFilter===f.code?'active':''}" onclick="setFormatFilter('${f.code}')" style="--fc:${f.color};">${f.code} — ${f.label}</button>`).join('');
+  // color active tab with format color
+  el.querySelectorAll('.format-tab:not(:first-child)').forEach((btn, i) => {
+    if (state.formats[i] && activeFormatFilter === state.formats[i].code) {
+      btn.style.borderColor = state.formats[i].color;
+      btn.style.background = state.formats[i].color + '22';
+      btn.style.color = state.formats[i].color;
+    }
+  });
+}
+
+function setFormatFilter(code) { activeFormatFilter = code; renderFormatTabs(); renderRanking(); }
+
+function getFormatInfo(code) {
+  if (!state.formats || !code) return null;
+  return state.formats.find(f => f.code === code) || null;
+}
+
+function updateRunnerFormatSelect() {
+  const sel = document.getElementById('new-runner-format');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Format…</option>' + (state.formats||[]).map(f => `<option value="${f.code}">${f.code} — ${f.label}</option>`).join('');
+  if (cur) try { sel.value = cur; } catch(e){}
+  // Also update import col-format
+  const selImp = document.getElementById('col-format');
+  if (selImp && importHeaders.length) { /* rebuilt during import */ }
+}
+
+// ═══════════════════════════════════════════════
+//  CHECKPOINTS
+// ═══════════════════════════════════════════════
+function addCheckpoint() {
+  const km = parseFloat(document.getElementById('new-cp-km').value);
+  const name = document.getElementById('new-cp-name').value.trim() || ('Km '+km);
+  if (isNaN(km)||km<0) { alert('Kilométrage invalide.'); return; }
+  if (state.checkpoints.find(c=>c.km===km)) { alert('Ce km existe déjà.'); return; }
+  state.checkpoints.push({km,name,id:'cp_'+km});
+  state.checkpoints.sort((a,b)=>a.km-b.km);
+  document.getElementById('new-cp-km').value='';
+  document.getElementById('new-cp-name').value='';
+  saveState(); renderCheckpointList(); renderCpSelector(); updateCpFilter(); renderRanking(); updatePlistFilters(); renderPassagesList();
+}
+
+function removeCheckpoint(id) {
+  if (!confirm('Supprimer ce point ?')) return;
+  state.checkpoints = state.checkpoints.filter(c=>c.id!==id);
+  saveState(); renderCheckpointList(); renderCpSelector(); updateCpFilter(); renderRanking(); updatePlistFilters(); renderPassagesList();
+}
+
+function renderCheckpointList() {
+  const el = document.getElementById('checkpoint-list');
+  if (!el) return;
+  if (!state.checkpoints.length) { el.innerHTML='<div style="font-size:13px;color:var(--text3);">Aucun point. Ajoutez-en ci-dessous.</div>'; return; }
+  el.innerHTML = state.checkpoints.map(cp=>`
+    <div class="checkpoint-item">
+      <span>📍</span><span class="cp-km-label">Km ${cp.km}</span><span class="cp-name-label">${cp.name}</span>
+      <button class="cp-delete" onclick="removeCheckpoint('${cp.id}')">✕</button>
+    </div>`).join('');
+}
+
+function renderCpSelector() {
+  const el = document.getElementById('cp-selector');
+  if (!el) return;
+  if (!state.checkpoints.length) { el.innerHTML='<div style="font-size:13px;color:var(--text3);">Aucun point configuré dans Admin.</div>'; return; }
+  el.innerHTML = state.checkpoints.map(cp=>`<button class="cp-btn ${selectedCp===cp.id?'selected':''}" onclick="selectCp('${cp.id}')">📍 Km ${cp.km} — ${cp.name}</button>`).join('');
+}
+
+function updateCpFilter() {
+  const sel = document.getElementById('cp-filter');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">Tous les points</option>' + state.checkpoints.map(cp=>`<option value="${cp.id}">📍 Km ${cp.km} — ${cp.name}</option>`).join('');
+  try { sel.value=cur; } catch(e){}
+}
+
+// ═══════════════════════════════════════════════
+//  VOLUNTEER
+// ═══════════════════════════════════════════════
+function selectCp(id) { selectedCp=id; renderCpSelector(); document.getElementById('confirm-msg').textContent=''; document.getElementById('bib-input').focus(); }
+function handleBibKey(e) { if (e.key==='Enter') recordBib(); }
+
+function recordBib() {
+  const bib = parseInt(document.getElementById('bib-input').value);
+  if (!bib||bib<=0) { showConfirm('Dossard invalide.',true); return; }
+  if (!selectedCp) { showConfirm("Sélectionnez d'abord un point de passage.",true); return; }
+  const cp = state.checkpoints.find(c=>c.id===selectedCp);
+  if (!cp) return;
+  const now = new Date(); const timeStr = now.toTimeString().slice(0,8);
+  const already = state.passages[bib]&&state.passages[bib][selectedCp];
+  if (!state.passages[bib]) state.passages[bib]={};
+  state.passages[bib][selectedCp]={time:timeStr,ts:now.getTime()};
+  saveState();
+  const runnerName = (state.runners&&state.runners[bib]) ? ` — ${state.runners[bib].name||state.runners[bib]}` : '';
+  const alreadyMsg = already ? ` (remplace ${already.time})` : '';
+  showConfirm(`✓ Dossard ${bib}${runnerName} — ${timeStr}${alreadyMsg}`,false);
+  recentBibs.unshift({bib,time:timeStr,cpName:cp.name});
+  if (recentBibs.length>10) recentBibs.pop();
+  renderRecentBibs();
+  document.getElementById('bib-input').value='';
+  document.getElementById('bib-input').focus();
+  renderRanking(); updateStats(); renderPassagesList();
+}
+
+function showConfirm(msg,isError) {
+  const el=document.getElementById('confirm-msg');
+  el.textContent=msg; el.style.color=isError?'#A32D2D':'#1D9E75';
+  setTimeout(()=>{ if(el.textContent===msg) el.textContent=''; },4000);
+}
+
+function renderRecentBibs() {
+  const el=document.getElementById('recent-bibs');
+  if (!el) return;
+  if (!recentBibs.length) { el.innerHTML='<div style="font-size:13px;color:var(--text3);">Aucun passage enregistré.</div>'; return; }
+  el.innerHTML=recentBibs.map(r=>`<div class="bib-tag"><strong>${r.bib}</strong><span style="font-size:11px;color:var(--text3);">${r.cpName} • ${r.time}</span></div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  RANKING
+// ═══════════════════════════════════════════════
+function getRunnerProgress(bib) {
+  const passages = state.passages[bib]||{};
+  let count=0,lastTs=0,lastCp=null;
+  for (const cp of state.checkpoints) {
+    if (passages[cp.id]) { count++; if (passages[cp.id].ts>lastTs) { lastTs=passages[cp.id].ts; lastCp=cp; } }
+  }
+  return {count,lastTs,lastCp,passages};
+}
+
+function getRunnerName(bib) {
+  if (!state.runners || !state.runners[bib]) return null;
+  const r = state.runners[bib];
+  return typeof r === 'object' ? r.name : r;
+}
+
+function getRunnerFormat(bib) {
+  if (!state.runners || !state.runners[bib]) return null;
+  const r = state.runners[bib];
+  return typeof r === 'object' ? (r.format || null) : null;
+}
+
+// ═══════════════════════════════════════════════
+//  FOCUS COUREUR
+// ═══════════════════════════════════════════════
+let focusedBib = null;
+
+function applyFocusRunner() {
+  const val = parseInt(document.getElementById('focus-bib-input').value);
+  if (!val || val <= 0) { document.getElementById('focus-bib-input').focus(); return; }
+  focusedBib = val;
+  renderFocusCard();
+  document.getElementById('focus-clear-btn').style.display = '';
+}
+
+function clearFocusRunner() {
+  focusedBib = null;
+  document.getElementById('focus-bib-input').value = '';
+  document.getElementById('focus-runner-card').style.display = 'none';
+  document.getElementById('focus-clear-btn').style.display = 'none';
+}
+
+function renderFocusCard() {
+  const card = document.getElementById('focus-runner-card');
+  if (!focusedBib) { card.style.display = 'none'; return; }
+
+  const bib = focusedBib;
+  const name = getRunnerName(bib) || `Dossard ${bib}`;
+  const fmt = getRunnerFormat(bib);
+  const fmtInfo = fmt ? getFormatInfo(fmt) : null;
+  const prog = getRunnerProgress(bib);
+  const total = state.checkpoints.length;
+  const pct = total > 0 ? Math.round((prog.count / total) * 100) : 0;
+
+  // Build the classement position across ALL runners (format-filtered if applicable)
+  function getRankAtCp(cpId) {
+    // Get all bibs that have passed this cp, sorted by time
+    const passed = Object.keys(state.passages)
+      .filter(b => state.passages[b][cpId])
+      .sort((a, b) => state.passages[a][cpId].ts - state.passages[b][cpId].ts);
+    const pos = passed.indexOf(String(bib));
+    return pos >= 0 ? { rank: pos + 1, total: passed.length } : null;
+  }
+
+  // Build timeline rows
+  let timelineHtml = '';
+  const cps = state.checkpoints;
+  let lastPassedIdx = -1;
+  cps.forEach((cp, i) => {
+    if (prog.passages[cp.id]) lastPassedIdx = i;
+  });
+
+  cps.forEach((cp, i) => {
+    const p = prog.passages[cp.id];
+    const isLast = i === lastPassedIdx && p;
+    const isPassed = !!p;
+    const statusClass = isLast ? 'current' : isPassed ? 'passed' : '';
+    const dotClass = isLast ? 'current' : isPassed ? 'passed' : '';
+    const showLine = i < cps.length - 1;
+    const lineClass = i < lastPassedIdx ? 'passed' : '';
+
+    let rightHtml;
+    if (p) {
+      const rankInfo = getRankAtCp(cp.id);
+      const rankStr = rankInfo ? `${rankInfo.rank}${rankInfo.rank===1?'er':rankInfo.rank===2?'ème':'ème'} / ${rankInfo.total}` : '';
+      const medal = rankInfo && rankInfo.rank === 1 ? '🥇 ' : rankInfo && rankInfo.rank === 2 ? '🥈 ' : rankInfo && rankInfo.rank === 3 ? '🥉 ' : '';
+      rightHtml = `<div class="focus-cp-right">
+        <div class="focus-cp-time">${p.time}</div>
+        ${rankInfo ? `<div class="focus-cp-rank">${medal}${rankStr}</div>` : ''}
+      </div>`;
+    } else {
+      rightHtml = `<div class="focus-cp-pending">Non passé</div>`;
+    }
+
+    timelineHtml += `
+      <div class="focus-cp-row">
+        <div class="focus-cp-line-wrap">
+          <div class="focus-cp-dot-outer ${dotClass}"></div>
+          ${showLine ? `<div class="focus-cp-line ${lineClass}"></div>` : ''}
+        </div>
+        <div class="focus-cp-content ${statusClass}">
+          <div>
+            <div class="focus-cp-info">${cp.name}</div>
+            <div class="focus-cp-km">Km ${cp.km}</div>
+          </div>
+          ${rightHtml}
+        </div>
+      </div>`;
+  });
+
+  if (!cps.length) {
+    timelineHtml = `<div style="color:var(--text3);font-size:13px;text-align:center;padding:20px 0;">Aucun point de passage configuré.</div>`;
+  }
+
+  const fmtBadge = fmtInfo
+    ? `<span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:6px;background:${fmtInfo.color}22;color:${fmtInfo.color};border:1px solid ${fmtInfo.color}44;">${fmtInfo.code} — ${fmtInfo.label}</span>`
+    : '';
+
+  card.style.display = '';
+  card.innerHTML = `
+    <div class="focus-card">
+      <div class="focus-card-header">
+        <div class="focus-card-identity">
+          <div class="focus-card-bib">${bib}</div>
+          <div>
+            <div class="focus-card-name">${name}</div>
+            <div class="focus-card-meta">${fmtBadge || '<span style="color:var(--text3);font-size:12px;">Aucun format</span>'}</div>
+          </div>
+        </div>
+        <div class="focus-card-stats">
+          <div class="focus-stat">
+            <div class="focus-stat-val">${prog.count}</div>
+            <div class="focus-stat-lbl">Points franchis</div>
+          </div>
+          <div class="focus-stat">
+            <div class="focus-stat-val">${total}</div>
+            <div class="focus-stat-lbl">Total points</div>
+          </div>
+          <div class="focus-stat">
+            <div class="focus-stat-val">${pct}%</div>
+            <div class="focus-stat-lbl">Avancement</div>
+          </div>
+        </div>
+      </div>
+      <div class="focus-timeline">
+        <div class="focus-timeline-title">Chronologie des passages</div>
+        ${timelineHtml}
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════
+//  CP FILTER LOGIC
+// ═══════════════════════════════════════════════
+function onCpFilterChange() {
+  const val = document.getElementById('cp-filter').value;
+  const banner = document.getElementById('active-filter-bar');
+  const label  = document.getElementById('active-filter-label');
+  if (val !== 'all') {
+    const cp = state.checkpoints.find(c => c.id === val);
+    if (cp) label.textContent = `📍 Classement au point : Km ${cp.km} — ${cp.name}`;
+    banner.style.display = 'flex';
+    // Force sort to "last-time" for checkpoint ranking
+    document.getElementById('sort-filter').value = 'last-time';
+  } else {
+    banner.style.display = 'none';
+  }
+  renderRanking();
+}
+
+function clearCpFilter() {
+  document.getElementById('cp-filter').value = 'all';
+  document.getElementById('active-filter-bar').style.display = 'none';
+  renderRanking();
+}
+
+function renderRanking() {
+  const container = document.getElementById('ranking-container');
+  if (!container) return;
+  const cpFilter = document.getElementById('cp-filter').value;
+  const sortBy = document.getElementById('sort-filter').value;
+  const searchQ = (document.getElementById('search-input').value||'').trim().toLowerCase();
+
+  // Determine which formats to show
+  const hasFormats = state.formats && state.formats.length >= 2;
+
+  if (hasFormats && activeFormatFilter !== 'all') {
+    // Single format view
+    renderFormatBlock(container, activeFormatFilter, cpFilter, sortBy, searchQ, false);
+  } else if (hasFormats) {
+    // All formats - show each section
+    let html = '';
+    // First: runners without a format (if any)
+    const noFormatBibs = getAllBibs(cpFilter, searchQ).filter(bib => !getRunnerFormat(bib));
+    const allFormatBibs = state.formats.flatMap(f => getAllBibs(cpFilter, searchQ).filter(bib => getRunnerFormat(bib) === f.code));
+
+    let allHTML = '';
+    state.formats.forEach(fmt => {
+      const bibs = getAllBibs(cpFilter, searchQ).filter(bib => getRunnerFormat(bib) === fmt.code);
+      if (bibs.length === 0) return;
+      allHTML += buildFormatSection(fmt, bibs, sortBy);
+    });
+    if (noFormatBibs.length > 0) {
+      allHTML += buildFormatSection(null, noFormatBibs, sortBy);
+    }
+    container.innerHTML = allHTML || `<div class="table-wrap"><div class="empty-state"><div class="empty-icon">🚩</div><div style="font-size:15px;font-weight:600;">Aucun coureur enregistré</div></div></div>`;
+  } else {
+    // No formats - single table
+    let allBibs = getAllBibs(cpFilter, searchQ);
+    if (!allBibs.length) {
+      container.innerHTML = `<div class="table-wrap"><div class="empty-state"><div class="empty-icon">🚩</div><div style="font-size:15px;font-weight:600;">Aucun coureur enregistré</div><div style="font-size:13px;margin-top:6px;color:var(--text3);">Les bénévoles saisissent les dossards dans l'onglet Bénévole</div></div></div>`;
+      updateStats(); return;
+    }
+    container.innerHTML = `<div class="table-wrap">${buildTable(allBibs, sortBy)}</div>`;
+  }
+  updateStats();
+}
+
+function getAllBibs(cpFilter, searchQ) {
+  let allBibs = [];
+  // Include runners from passages + runners list
+  const bibSet = new Set([...Object.keys(state.passages).map(Number)]);
+  if (state.runners) Object.keys(state.runners).forEach(b => bibSet.add(Number(b)));
+  allBibs = [...bibSet];
+  if (cpFilter !== 'all') allBibs = allBibs.filter(bib => state.passages[bib] && state.passages[bib][cpFilter]);
+  if (searchQ) allBibs = allBibs.filter(bib => String(bib).includes(searchQ) || (getRunnerName(bib)||'').toLowerCase().includes(searchQ));
+  return allBibs;
+}
+
+function buildFormatSection(fmt, bibs, sortBy) {
+  const fmtTitle = fmt ? `<div class="format-color-dot" style="background:${fmt.color};width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;"></div>${fmt.code} — ${fmt.label}` : 'Sans format';
+  const color = fmt ? fmt.color : '#888';
+  return `
+    <div class="table-wrap" style="margin-bottom:12px;">
+      <div class="ranking-section-header">
+        <div class="ranking-section-title" style="color:${color};">${fmtTitle}</div>
+        <span class="ranking-section-count">${bibs.length} coureur${bibs.length>1?'s':''}</span>
+      </div>
+      ${buildTable(bibs, sortBy)}
+    </div>`;
+}
+
+function buildTable(bibs, sortBy) {
+  const cpFilter = document.getElementById('cp-filter').value;
+  const cpMode = cpFilter !== 'all';
+  const cpInfo = cpMode ? state.checkpoints.find(c => c.id === cpFilter) : null;
+
+  let sorted = [...bibs];
+  if (cpMode) {
+    // Sort by time at that specific checkpoint
+    sorted.sort((a, b) => {
+      const ta = (state.passages[a] && state.passages[a][cpFilter]) ? state.passages[a][cpFilter].ts : Infinity;
+      const tb = (state.passages[b] && state.passages[b][cpFilter]) ? state.passages[b][cpFilter].ts : Infinity;
+      return ta - tb;
+    });
+  } else if (sortBy==='progress') {
+    sorted.sort((a,b)=>{ const pa=getRunnerProgress(a),pb=getRunnerProgress(b); if(pb.count!==pa.count) return pb.count-pa.count; return pa.lastTs-pb.lastTs; });
+  } else if (sortBy==='last-time') {
+    sorted.sort((a,b)=>getRunnerProgress(a).lastTs-getRunnerProgress(b).lastTs);
+  } else {
+    sorted.sort((a,b)=>a-b);
+  }
+
+  const total = state.checkpoints.length;
+  const hasFormats = state.formats && state.formats.length > 0;
+
+  // Header changes based on mode
+  const cpColHeader = cpMode
+    ? `<th>⏱ Heure à Km ${cpInfo ? cpInfo.km : ''}</th>`
+    : `<th>Dernier point</th><th>Heure</th>`;
+
+  let html = `<table class="ranking-table"><thead><tr>
+    <th>#</th><th>Dossard</th><th>Coureur</th>${hasFormats?'<th>Format</th>':''}
+    ${cpColHeader}<th>Avancement</th><th></th>
+  </tr></thead><tbody>`;
+
+  sorted.forEach((bib, idx) => {
+    const prog = getRunnerProgress(bib);
+    const name = getRunnerName(bib) || '<span style="color:var(--text3);">—</span>';
+    const fmt = getRunnerFormat(bib);
+    const fmtInfo = fmt ? getFormatInfo(fmt) : null;
+    const rankClass = idx===0?'rank-1':idx===1?'rank-2':idx===2?'rank-3':'';
+    const medal = idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':'';
+
+    let dotsHtml = '<div class="cp-dots">';
+    for (const cp of state.checkpoints) { const p=prog.passages[cp.id]; dotsHtml+=`<div class="cp-dot ${p?'passed':'pending'}" title="${cp.name}: ${p?p.time:'non passé'}"></div>`; }
+    dotsHtml+='</div>';
+
+    const pct = total>0 ? Math.round((prog.count/total)*100) : 0;
+    const fmtCell = hasFormats ? `<td>${fmtInfo?`<span class="format-badge" style="background:${fmtInfo.color}22;color:${fmtInfo.color};border:1px solid ${fmtInfo.color}44;">${fmtInfo.code}</span>`:'<span style="color:var(--text3);font-size:11px;">—</span>'}</td>` : '';
+
+    let cpCols;
+    if (cpMode) {
+      const p = state.passages[bib] && state.passages[bib][cpFilter];
+      cpCols = `<td>${p ? `<span class="time-at-cp">${p.time}</span>` : '<span style="color:var(--text3);">—</span>'}</td>`;
+    } else {
+      cpCols = `<td style="font-size:12px;color:var(--text2);">${prog.lastCp?`Km ${prog.lastCp.km}<br><span style="color:var(--text3);font-size:11px;">${prog.lastCp.name}</span>`:'<span style="color:var(--text3);">—</span>'}</td>
+      <td style="font-family:monospace;font-size:12px;">${prog.lastTs?new Date(prog.lastTs).toTimeString().slice(0,8):'<span style="color:var(--text3);">—</span>'}</td>`;
+    }
+
+    html+=`<tr class="${rankClass}" onclick="showRunnerDetail(${bib})" style="cursor:pointer;">
+      <td><span class="rank-num">${medal||(idx+1)}</span></td>
+      <td><span class="bib-badge">${bib}</span></td>
+      <td style="font-size:13px;">${name}</td>
+      ${fmtCell}
+      ${cpCols}
+      <td><div style="display:flex;align-items:center;gap:7px;"><div class="prog-bar-wrap" style="width:65px;"><div class="prog-bar-fill" style="width:${pct}%"></div></div><span style="font-size:11px;color:var(--text3);">${prog.count}/${total}</span></div>${dotsHtml}</td>
+      <td style="font-size:11px;color:var(--text3);">›</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  return html;
+}
+
+function updateStats() {
+  const bibSet = new Set([...Object.keys(state.passages).map(Number)]);
+  if (state.runners) Object.keys(state.runners).forEach(b => bibSet.add(Number(b)));
+  const el1=document.getElementById('stat-runners'), el2=document.getElementById('stat-checkpoints'), el3=document.getElementById('stat-scans');
+  if (!el1) return;
+  el1.textContent = bibSet.size;
+  el2.textContent = state.checkpoints.length;
+  let total=0; Object.keys(state.passages).forEach(bib=>{ total+=Object.keys(state.passages[bib]).length; });
+  el3.textContent = total;
+}
+
+function showRunnerDetail(bib) {
+  const prog = getRunnerProgress(bib);
+  const name = getRunnerName(bib) || `Dossard ${bib}`;
+  const fmt = getRunnerFormat(bib);
+  const fmtInfo = fmt ? getFormatInfo(fmt) : null;
+  document.getElementById('modal-title-text').innerHTML = `${name} — #${bib}${fmtInfo?` <span style="font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;background:${fmtInfo.color}22;color:${fmtInfo.color};">${fmtInfo.code}</span>`:''}`;
+  let html = state.checkpoints.length===0 ? '<div style="color:var(--text3);font-size:13px;">Aucun point de passage.</div>' :
+    state.checkpoints.map(cp=>{ const p=prog.passages[cp.id]; return `<div class="modal-row"><span>📍 Km ${cp.km} — ${cp.name}</span><span class="${p?'cp-status-passed':'cp-status-pending'}">${p?p.time:'Non passé'}</span></div>`; }).join('');
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) { if (e.target===document.getElementById('modal-overlay')) document.getElementById('modal-overlay').classList.remove('open'); }
+
+// ═══════════════════════════════════════════════
+//  RUNNERS
+// ═══════════════════════════════════════════════
+function addRunner() {
+  const bib = parseInt(document.getElementById('new-runner-bib').value);
+  const name = document.getElementById('new-runner-name').value.trim();
+  const format = document.getElementById('new-runner-format').value;
+  if (!bib||!name) { alert('Entrez dossard et nom.'); return; }
+  if (!state.runners) state.runners={};
+  state.runners[bib] = { name, format: format||null };
+  document.getElementById('new-runner-bib').value='';
+  document.getElementById('new-runner-name').value='';
+  document.getElementById('new-runner-format').value='';
+  saveState(); renderRunnerNameList(); renderRanking();
+}
+
+function renderRunnerNameList() {
+  const el=document.getElementById('runner-name-list');
+  if (!el) return;
+  if (!state.runners||!Object.keys(state.runners).length) { el.innerHTML='<div style="font-size:13px;color:var(--text3);padding:4px 8px;">Aucun coureur.</div>'; return; }
+  el.innerHTML = Object.keys(state.runners).map(Number).sort((a,b)=>a-b).map(bib => {
+    const r = state.runners[bib];
+    const name = typeof r==='object' ? r.name : r;
+    const fmt = typeof r==='object' ? r.format : null;
+    const fmtInfo = fmt ? getFormatInfo(fmt) : null;
+    return `<div class="name-item" id="runner-item-${bib}">
+      <span class="name-bib">${bib}</span>
+      <span class="name-str">${name}</span>
+      ${fmtInfo?`<span class="name-format" style="background:${fmtInfo.color}22;color:${fmtInfo.color};">${fmtInfo.code}</span>`:''}
+      <button class="btn" style="padding:3px 9px;font-size:11px;margin-left:auto;" onclick="editRunner(${bib})">✏️</button>
+      <button class="del-name" onclick="deleteRunner(${bib})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function deleteRunner(bib) { if (state.runners) { delete state.runners[bib]; saveState(); renderRunnerNameList(); renderRanking(); } }
+
+// ═══════════════════════════════════════════════
+//  EDIT RUNNER (admin)
+// ═══════════════════════════════════════════════
+function editRunner(bib) {
+  // Cancel any existing open edit
+  document.querySelectorAll('.name-item.editing').forEach(el => {
+    const b = parseInt(el.id.replace('runner-item-',''));
+    cancelRunnerEdit(b, false);
+  });
+  const item = document.getElementById('runner-item-'+bib);
+  if (!item) return;
+  const r = state.runners[bib];
+  const name = typeof r==='object' ? r.name : r;
+  const fmt = typeof r==='object' ? (r.format||'') : '';
+  item.classList.add('editing');
+  const fmtOptions = (state.formats||[]).map(f =>
+    `<option value="${f.code}" ${fmt===f.code?'selected':''}>${f.code} — ${f.label}</option>`
+  ).join('');
+  item.innerHTML = `
+    <span class="name-bib">${bib}</span>
+    <div class="edit-runner-form">
+      <input class="form-input" id="edit-name-${bib}" type="text" value="${name}" placeholder="Prénom Nom" style="flex:1;min-width:140px;" onkeydown="if(event.key==='Enter') saveRunnerEdit(${bib}); if(event.key==='Escape') cancelRunnerEdit(${bib});" />
+      <select class="form-input" id="edit-format-${bib}" style="width:110px;">
+        <option value="">Format…</option>
+        ${fmtOptions}
+      </select>
+      <button class="btn btn-green" style="padding:6px 14px;font-size:12px;" onclick="saveRunnerEdit(${bib})">✓ Sauver</button>
+      <button class="btn" style="padding:6px 12px;font-size:12px;" onclick="cancelRunnerEdit(${bib})">Annuler</button>
+    </div>`;
+  document.getElementById('edit-name-'+bib).focus();
+}
+
+function saveRunnerEdit(bib) {
+  const nameEl = document.getElementById('edit-name-'+bib);
+  const fmtEl  = document.getElementById('edit-format-'+bib);
+  if (!nameEl) return;
+  const newName = nameEl.value.trim();
+  if (!newName) { nameEl.focus(); return; }
+  const newFmt = fmtEl ? fmtEl.value : '';
+  state.runners[bib] = { name: newName, format: newFmt||null };
+  saveState(); renderRunnerNameList(); renderRanking();
+}
+
+function cancelRunnerEdit(bib, rerender=true) {
+  if (rerender) renderRunnerNameList();
+}
+
+// ═══════════════════════════════════════════════
+//  MAP IMAGE
+// ═══════════════════════════════════════════════
+function handleMapImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { alert('Veuillez choisir une image.'); return; }
+  if (file.size > 3 * 1024 * 1024) { alert('Image trop lourde (max 3 Mo). Compressez-la avant de l\'importer.'); return; }
+  const reader = new FileReader();
+  reader.onload = e => { state.mapImage = e.target.result; saveState(); updateMapImage(); };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+function updateMapImage() {
+  // ── Classement panel (lecture seule) ──
+  const img = document.getElementById('map-image');
+  const placeholder = document.getElementById('map-placeholder');
+  if (img) {
+    if (state.mapImage) {
+      img.src = state.mapImage;
+      img.style.display = 'block';
+      placeholder.style.display = 'none';
+    } else {
+      img.style.display = 'none';
+      placeholder.style.display = '';
+    }
+  }
+  // ── Admin panel ──
+  const adminThumb = document.getElementById('admin-map-thumb');
+  const adminPh    = document.getElementById('admin-map-placeholder');
+  const adminDel   = document.getElementById('admin-map-del-btn');
+  if (adminThumb) {
+    if (state.mapImage) {
+      adminThumb.src = state.mapImage;
+      adminThumb.style.display = 'block';
+      if (adminPh) adminPh.style.display = 'none';
+      if (adminDel) adminDel.style.display = '';
+    } else {
+      adminThumb.style.display = 'none';
+      if (adminPh) adminPh.style.display = '';
+      if (adminDel) adminDel.style.display = 'none';
+    }
+  }
+}
+
+function removeMapImage() {
+  if (!confirm('Supprimer la carte ?')) return;
+  state.mapImage = null; saveState(); updateMapImage();
+}
+
+// ═══════════════════════════════════════════════
+//  IMPORT CSV / EXCEL
+// ═══════════════════════════════════════════════
+function handleDragOver(e) { e.preventDefault(); document.getElementById('import-zone').classList.add('drag-over'); }
+function handleDragLeave(e) { document.getElementById('import-zone').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault(); document.getElementById('import-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processImportFile(file);
+}
+function handleImportFile(e) { const file=e.target.files[0]; if (file) processImportFile(file); e.target.value=''; }
+
+function processImportFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['csv','xlsx','xls'].includes(ext)) { alert('Format non supporté. Utilisez .csv, .xlsx ou .xls'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      let rows = [];
+      if (ext === 'csv') {
+        const text = e.target.result;
+        rows = parseCSV(text);
+      } else {
+        const wb = XLSX.read(e.target.result, {type:'array'});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+      }
+      if (!rows.length) { alert('Fichier vide.'); return; }
+      importData = rows;
+      importHeaders = rows[0].map(String);
+      showImportPanel();
+    } catch(err) { alert('Erreur de lecture : ' + err.message); }
+  };
+  if (ext === 'csv') reader.readAsText(file, 'UTF-8');
+  else reader.readAsArrayBuffer(file);
+}
+
+function parseCSV(text) {
+  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l=>l.trim());
+  return lines.map(line => {
+    const cols = []; let inQ=false, cur='';
+    for (let i=0; i<line.length; i++) {
+      const c=line[i];
+      if (c==='"') { inQ=!inQ; }
+      else if ((c===','||c===';') && !inQ) { cols.push(cur.trim()); cur=''; }
+      else { cur+=c; }
+    }
+    cols.push(cur.trim()); return cols;
+  });
+}
+
+function showImportPanel() {
+  document.getElementById('import-panel').style.display = '';
+  const headers = importHeaders;
+  const makeOpts = (sel) => headers.map((h,i) => `<option value="${i}" ${h.toLowerCase().includes(sel)?'selected':''}>${h}</option>`).join('');
+  document.getElementById('col-bib').innerHTML = makeOpts('dossard');
+  document.getElementById('col-name').innerHTML = makeOpts('nom');
+  const fmtSel = document.getElementById('col-format');
+  fmtSel.innerHTML = '<option value="">— non défini —</option>' + headers.map((h,i) => `<option value="${i}" ${(h.toLowerCase().includes('format')||h.toLowerCase().includes('course')||h.toLowerCase().includes('distance'))?'selected':''}>${h}</option>`).join('');
+  renderImportPreview();
+}
+
+function renderImportPreview() {
+  const bibCol = parseInt(document.getElementById('col-bib').value);
+  const nameCol = parseInt(document.getElementById('col-name').value);
+  const fmtCol = document.getElementById('col-format').value;
+  const rows = importData.slice(1, 8);
+  const el = document.getElementById('import-preview');
+  el.innerHTML = `<table><thead><tr><th>Dossard</th><th>Nom</th>${fmtCol!==''?'<th>Format</th>':''}</tr></thead><tbody>` +
+    rows.map(row => `<tr><td>${row[bibCol]||''}</td><td>${row[nameCol]||''}</td>${fmtCol!==''?`<td>${row[parseInt(fmtCol)]||''}</td>`:''}</tr>`).join('') +
+    `</tbody></table>`;
+}
+
+// Make preview update on change
+document.addEventListener('change', e => { if (['col-bib','col-name','col-format'].includes(e.target.id)) renderImportPreview(); });
+
+function confirmImport() {
+  const bibCol = parseInt(document.getElementById('col-bib').value);
+  const nameCol = parseInt(document.getElementById('col-name').value);
+  const fmtColEl = document.getElementById('col-format');
+  const fmtCol = fmtColEl.value !== '' ? parseInt(fmtColEl.value) : null;
+  if (!state.runners) state.runners = {};
+  let added=0, skipped=0;
+  for (let i=1; i<importData.length; i++) {
+    const row = importData[i];
+    const bib = parseInt(row[bibCol]);
+    const name = (row[nameCol]||'').toString().trim();
+    if (!bib || !name) { skipped++; continue; }
+    const fmt = fmtCol !== null ? (row[fmtCol]||'').toString().trim().toUpperCase() || null : null;
+    state.runners[bib] = { name, format: fmt };
+    added++;
+  }
+  saveState(); renderRunnerNameList(); renderRanking();
+  document.getElementById('import-msg').innerHTML = `<span style="color:var(--success);font-weight:600;">✓ ${added} coureur${added>1?'s':''} importé${added>1?'s':''}${skipped?' ('+skipped+' ligne(s) ignorée(s))':''}</span>`;
+  importData = null; importHeaders = [];
+  setTimeout(() => { document.getElementById('import-panel').style.display='none'; document.getElementById('import-msg').textContent=''; }, 3000);
+}
+
+function cancelImport() { importData=null; importHeaders=[]; document.getElementById('import-panel').style.display='none'; }
+
+// ═══════════════════════════════════════════════
+//  LISTE DES PASSAGES
+// ═══════════════════════════════════════════════
+function updatePlistFilters() {
+  // CP filter
+  const cpSel = document.getElementById('plist-cp-filter');
+  if (!cpSel) return;
+  const curCp = cpSel.value;
+  cpSel.innerHTML = '<option value="all">Tous les points</option>' +
+    state.checkpoints.map(cp => `<option value="${cp.id}">📍 Km ${cp.km} — ${cp.name}</option>`).join('');
+  try { cpSel.value = curCp; } catch(e){}
+
+  // Format filter
+  const fmtSel = document.getElementById('plist-format-filter');
+  if (!fmtSel) return;
+  const curFmt = fmtSel.value;
+  const hasFormats = state.formats && state.formats.length > 0;
+  fmtSel.style.display = hasFormats ? '' : 'none';
+  if (hasFormats) {
+    fmtSel.innerHTML = '<option value="all">Tous les formats</option>' +
+      state.formats.map(f => `<option value="${f.code}">${f.code} — ${f.label}</option>`).join('') +
+      '<option value="__none__">Sans format</option>';
+    try { fmtSel.value = curFmt; } catch(e){}
+  }
+}
+
+function sortPassages(col) {
+  if (passagesSort.col === col) {
+    passagesSort.dir = passagesSort.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    passagesSort.col = col;
+    passagesSort.dir = col === 'time' ? 'desc' : 'asc';
+  }
+  renderPassagesList();
+}
+
+function renderPassagesList() {
+  const tbody = document.getElementById('passages-table-body');
+  const countEl = document.getElementById('plist-count');
+  if (!tbody) return;
+
+  const cpFilterVal = (document.getElementById('plist-cp-filter') || {}).value || 'all';
+  const fmtFilterVal = (document.getElementById('plist-format-filter') || {}).value || 'all';
+  const searchQ = ((document.getElementById('plist-search') || {}).value || '').trim().toLowerCase();
+
+  // Build flat list of all individual passage records
+  let rows = [];
+  Object.keys(state.passages).forEach(bibStr => {
+    const bib = parseInt(bibStr);
+    const bibPassages = state.passages[bibStr] || {};
+    Object.keys(bibPassages).forEach(cpId => {
+      const cp = state.checkpoints.find(c => c.id === cpId);
+      const passage = bibPassages[cpId];
+      rows.push({
+        bib,
+        cpId,
+        cpName: cp ? cp.name : cpId,
+        cpKm: cp ? cp.km : 999,
+        time: passage.time || '',
+        ts: passage.ts || 0,
+        name: getRunnerName(bib) || '',
+        format: getRunnerFormat(bib) || ''
+      });
+    });
+  });
+
+  // Filter
+  if (cpFilterVal !== 'all') rows = rows.filter(r => r.cpId === cpFilterVal);
+  if (fmtFilterVal !== 'all') {
+    if (fmtFilterVal === '__none__') rows = rows.filter(r => !r.format);
+    else rows = rows.filter(r => r.format === fmtFilterVal);
+  }
+  if (searchQ) rows = rows.filter(r =>
+    String(r.bib).includes(searchQ) || r.name.toLowerCase().includes(searchQ)
+  );
+
+  // Sort
+  const { col, dir } = passagesSort;
+  const mult = dir === 'asc' ? 1 : -1;
+  rows.sort((a, b) => {
+    let va, vb;
+    if (col === 'bib')    { va = a.bib;    vb = b.bib; }
+    else if (col === 'name')   { va = a.name.toLowerCase();  vb = b.name.toLowerCase(); }
+    else if (col === 'format') { va = a.format.toLowerCase(); vb = b.format.toLowerCase(); }
+    else if (col === 'cp')     { va = a.cpKm;   vb = b.cpKm; }
+    else                       { va = a.ts;     vb = b.ts; }
+    if (va < vb) return -1 * mult;
+    if (va > vb) return  1 * mult;
+    return 0;
+  });
+
+  // Update sort arrows in thead
+  document.querySelectorAll('.passages-table th[data-col]').forEach(th => {
+    const c = th.getAttribute('data-col');
+    const arrow = th.querySelector('.sort-arrow');
+    th.classList.toggle('sorted', c === col);
+    if (arrow) arrow.textContent = (c === col) ? (dir === 'asc' ? '↑' : '↓') : '↕';
+  });
+
+  // Update count
+  const n = rows.length;
+  if (countEl) countEl.textContent = n === 0 ? 'Aucun passage' : `${n} passage${n > 1 ? 's' : ''}`;
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text3);font-size:13px;">Aucun passage correspondant.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => {
+    const fmtInfo = r.format ? getFormatInfo(r.format) : null;
+    const fmtCell = fmtInfo
+      ? `<span class="format-badge" style="background:${fmtInfo.color}22;color:${fmtInfo.color};border:1px solid ${fmtInfo.color}44;">${fmtInfo.code}</span>`
+      : `<span style="color:var(--text3);font-size:11px;">—</span>`;
+    const canDelete = currentRole === 'admin' || currentRole === 'benevole';
+    return `<tr>
+      <td><span class="bib-badge">${r.bib}</span></td>
+      <td style="font-size:13px;">${r.name || '<span style="color:var(--text3);">—</span>'}</td>
+      <td>${fmtCell}</td>
+      <td><span class="cp-pill">📍 Km ${r.cpKm} — ${r.cpName}</span></td>
+      <td><span class="passage-time-badge">${r.time}</span></td>
+      <td style="text-align:right;">${canDelete ? `<button class="passage-del-btn" onclick="deletePassage(${r.bib},'${r.cpId}')" title="Supprimer ce passage">✕</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+function deletePassage(bib, cpId) {
+  const cp = state.checkpoints.find(c => c.id === cpId);
+  const runnerName = getRunnerName(bib) || `#${bib}`;
+  const cpLabel = cp ? `Km ${cp.km} — ${cp.name}` : cpId;
+  if (!confirm(`Supprimer le passage de ${runnerName} au point "${cpLabel}" ?`)) return;
+  if (state.passages[bib]) {
+    delete state.passages[bib][cpId];
+    if (Object.keys(state.passages[bib]).length === 0) delete state.passages[bib];
+  }
+  saveState(); renderRanking(); updateStats(); renderPassagesList();
+}
+
+// ═══════════════════════════════════════════════
+//  MISC
+// ═══════════════════════════════════════════════
+function clearPassages() { state.passages={}; saveState(); renderRanking(); renderRecentBibs(); updateStats(); renderPassagesList(); }
+
+function exportCSV() {
+  let csv = 'Dossard,Nom,Format';
+  state.checkpoints.forEach(cp=>{ csv+=`,Km ${cp.km} (${cp.name})`; });
+  csv+='\n';
+  const bibSet = new Set([...Object.keys(state.passages).map(Number)]);
+  if (state.runners) Object.keys(state.runners).forEach(b=>bibSet.add(Number(b)));
+  [...bibSet].sort((a,b)=>a-b).forEach(bib=>{
+    const name = getRunnerName(bib)||'';
+    const fmt = getRunnerFormat(bib)||'';
+    let row=`${bib},"${name}","${fmt}"`;
+    state.checkpoints.forEach(cp=>{ const p=(state.passages[bib]||{})[cp.id]; row+=','+(p?p.time:''); });
+    csv+=row+'\n';
+  });
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=(state.raceName||'course').replace(/\s+/g,'_')+'_resultats.csv'; a.click();
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  const names=['classement','benevole','config'];
+  const idx=names.indexOf(name);
+  if (idx>=0) {
+    document.querySelectorAll('.tab')[idx].classList.add('active');
+    document.getElementById('panel-'+name).classList.add('active');
+  }
+  if (name==='classement') updateMapImage();
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+tryAutoConnect();
+</script>
+</body>
+</html>
